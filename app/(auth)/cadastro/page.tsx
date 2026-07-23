@@ -23,7 +23,7 @@ export default function CadastroPage() {
       <div className="w-full max-w-md">
         <div className="mb-8 text-center">
           <Link href="/" className="text-sm text-brand-600 hover:underline">
-            ← Pedagogia da Afeição
+            ← Pedagogia da Afecção
           </Link>
           <h1 className="mt-4 text-2xl font-bold text-gray-900">Criar conta</h1>
         </div>
