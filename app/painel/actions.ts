@@ -1,22 +1,52 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { getEtapa } from "@/lib/fichas/config";
+import { redirect } from "next/navigation";
+import { getInstrumento } from "@/lib/fichas/config";
+import type { Campo } from "@/lib/fichas/types";
 import { createClient } from "@/lib/supabase/server";
 
-export type SalvarState = { error?: string; ok?: boolean };
+export type ColetaState = { error?: string; ok?: boolean };
 
-export async function salvarFicha(
-  _prev: SalvarState,
+/** Extrai o valor de um campo do FormData conforme seu tipo. */
+function lerCampo(campo: Campo, formData: FormData): unknown {
+  switch (campo.tipo) {
+    case "multipla":
+      return formData.getAll(campo.id).map(String);
+    case "booleano":
+      return formData.get(campo.id) === "on";
+    case "numero":
+    case "escala": {
+      const raw = String(formData.get(campo.id) ?? "").trim();
+      return raw === "" ? null : Number(raw);
+    }
+    default:
+      return String(formData.get(campo.id) ?? "");
+  }
+}
+
+function estaVazio(v: unknown): boolean {
+  return (
+    v === null ||
+    v === "" ||
+    v === undefined ||
+    (Array.isArray(v) && v.length === 0)
+  );
+}
+
+/**
+ * Cria uma nova coleta ou atualiza uma existente (quando __id é enviado).
+ */
+export async function salvarColeta(
+  _prev: ColetaState,
   formData: FormData
-): Promise<SalvarState> {
-  const etapaSlug = String(formData.get("__etapa") ?? "");
-  const fichaSlug = String(formData.get("__ficha") ?? "");
+): Promise<ColetaState> {
+  const instrumentoSlug = String(formData.get("__instrumento") ?? "");
+  const id = String(formData.get("__id") ?? "").trim();
 
-  const etapa = getEtapa(etapaSlug);
-  const ficha = etapa?.fichas.find((f) => f.slug === fichaSlug);
-  if (!etapa || !ficha) {
-    return { error: "Ficha não encontrada." };
+  const instrumento = getInstrumento(instrumentoSlug);
+  if (!instrumento) {
+    return { error: "Instrumento não encontrado." };
   }
 
   const supabase = await createClient();
@@ -27,49 +57,55 @@ export async function salvarFicha(
     return { error: "Sessão expirada. Faça login novamente." };
   }
 
-  // Monta o objeto de dados apenas com os campos definidos na ficha.
   const dados: Record<string, unknown> = {};
-  for (const campo of ficha.campos) {
-    if (campo.tipo === "multipla") {
-      dados[campo.id] = formData.getAll(campo.id).map(String);
-    } else if (campo.tipo === "booleano") {
-      dados[campo.id] = formData.get(campo.id) === "on";
-    } else if (campo.tipo === "numero" || campo.tipo === "escala") {
-      const raw = String(formData.get(campo.id) ?? "").trim();
-      dados[campo.id] = raw === "" ? null : Number(raw);
-    } else {
-      dados[campo.id] = String(formData.get(campo.id) ?? "");
-    }
-
-    if (campo.obrigatorio) {
-      const v = dados[campo.id];
-      const vazio =
-        v === null ||
-        v === "" ||
-        (Array.isArray(v) && v.length === 0);
-      if (vazio) {
-        return { error: `Preencha o campo obrigatório: ${campo.rotulo}.` };
-      }
+  for (const campo of instrumento.campos) {
+    const valor = lerCampo(campo, formData);
+    dados[campo.id] = valor;
+    if (campo.obrigatorio && estaVazio(valor)) {
+      return { error: `Preencha o campo obrigatório: ${campo.rotulo}.` };
     }
   }
 
-  // Upsert: uma resposta por (usuário, ficha).
-  const { error } = await supabase.from("respostas_fichas").upsert(
-    {
+  if (id) {
+    // Atualização — RLS garante que só o dono altera.
+    const { error } = await supabase
+      .from("coletas")
+      .update({ dados, updated_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("user_id", user.id);
+    if (error) return { error: "Erro ao salvar: " + error.message };
+  } else {
+    const { error } = await supabase.from("coletas").insert({
       user_id: user.id,
-      etapa_slug: etapaSlug,
-      ficha_slug: fichaSlug,
+      instrumento_slug: instrumentoSlug,
       dados,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "user_id,ficha_slug" }
-  );
-
-  if (error) {
-    return { error: "Erro ao salvar: " + error.message };
+    });
+    if (error) return { error: "Erro ao salvar: " + error.message };
   }
 
-  revalidatePath(`/painel/${etapaSlug}`);
+  revalidatePath(`/painel/instrumentos/${instrumentoSlug}`);
   revalidatePath("/painel");
-  return { ok: true };
+  redirect(`/painel/instrumentos/${instrumentoSlug}?salvo=1`);
+}
+
+/** Exclui uma coleta. */
+export async function excluirColeta(formData: FormData): Promise<void> {
+  const id = String(formData.get("id") ?? "");
+  const instrumentoSlug = String(formData.get("instrumento") ?? "");
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) redirect("/entrar");
+
+  await supabase
+    .from("coletas")
+    .delete()
+    .eq("id", id)
+    .eq("user_id", user.id);
+
+  revalidatePath(`/painel/instrumentos/${instrumentoSlug}`);
+  revalidatePath("/painel");
+  redirect(`/painel/instrumentos/${instrumentoSlug}`);
 }

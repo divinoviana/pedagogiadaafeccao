@@ -1,7 +1,10 @@
 /**
- * Tipos que descrevem a estrutura das fichas e etapas da demonstração
- * científica. Toda a interface de preenchimento é gerada a partir destes
- * dados — para adicionar/alterar uma ficha, edite `config.ts`.
+ * Tipos que descrevem os INSTRUMENTOS de coleta (fichas) e as ETAPAS da
+ * demonstração científica (Pesquisa Baseada em Design) da tese
+ * "Pedagogia da Afecção".
+ *
+ * Toda a interface de preenchimento é gerada a partir destes dados — para
+ * criar/alterar um instrumento, edite `config.ts`.
  */
 
 export type TipoCampo =
@@ -9,7 +12,7 @@ export type TipoCampo =
   | "texto_longo"
   | "numero"
   | "data"
-  | "escala" // 1..N (ex.: escala Likert)
+  | "escala" // faixa numérica (ex.: Likert 1–5 ou rubrica 0–3)
   | "selecao" // uma opção
   | "multipla" // várias opções
   | "booleano";
@@ -20,14 +23,16 @@ export interface OpcaoCampo {
 }
 
 export interface Campo {
-  /** Identificador único do campo dentro da ficha (usado como chave no banco). */
+  /** Identificador único do campo dentro do instrumento (chave no banco). */
   id: string;
   rotulo: string;
   tipo: TipoCampo;
   obrigatorio?: boolean;
   ajuda?: string;
   placeholder?: string;
-  /** Para tipo "escala": valor mínimo e máximo. */
+  /** Agrupa campos sob um subtítulo no formulário (ex.: "Contexto da coleta"). */
+  secao?: string;
+  /** Para "escala": limites e rótulos das pontas. */
   escalaMin?: number;
   escalaMax?: number;
   escalaRotuloMin?: string;
@@ -36,20 +41,28 @@ export interface Campo {
   opcoes?: OpcaoCampo[];
 }
 
-export interface Ficha {
+export interface Instrumento {
   /** Slug único, usado na URL e como identificador no banco. */
   slug: string;
+  /** Sigla curta usada na tese (ex.: RV-3, RP). */
+  sigla?: string;
   titulo: string;
   descricao?: string;
+  /** Origem na tese (ex.: "Apêndice A", "Cap. 5.3"). */
+  fonte?: string;
   campos: Campo[];
 }
 
 export interface Etapa {
-  /** Ordem sequencial da etapa na demonstração. */
+  /** Ordem sequencial na demonstração científica. */
   ordem: number;
   slug: string;
   titulo: string;
   objetivo: string;
-  /** Fichas a serem preenchidas nesta etapa. */
-  fichas: Ficha[];
+  /** Parágrafos/pontos descrevendo o que fazer nesta etapa. */
+  descricao: string[];
+  /** Slugs dos instrumentos relevantes nesta etapa. */
+  instrumentos: string[];
+  /** Critérios de refutação ou verificação, quando houver. */
+  criterios?: string[];
 }

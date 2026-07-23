@@ -24,7 +24,7 @@ export default async function PainelLayout({
       <header className="border-b border-gray-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-6 py-4">
           <Link href="/painel" className="font-bold text-gray-900">
-            Pedagogia da Afeição
+            Pedagogia da Afecção
           </Link>
           <div className="flex items-center gap-4">
             <span className="hidden text-sm text-gray-600 sm:inline">{nome}</span>

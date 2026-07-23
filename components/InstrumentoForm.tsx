@@ -1,27 +1,21 @@
 "use client";
 
 import { useFormState, useFormStatus } from "react-dom";
-import type { Campo, Ficha } from "@/lib/fichas/types";
-import { salvarFicha, type SalvarState } from "@/app/painel/actions";
+import type { Campo, Instrumento } from "@/lib/fichas/types";
+import { salvarColeta, type ColetaState } from "@/app/painel/actions";
 
-const initial: SalvarState = {};
+const initial: ColetaState = {};
 
 function SubmitButton() {
   const { pending } = useFormStatus();
   return (
     <button type="submit" className="btn-primary" disabled={pending}>
-      {pending ? "Salvando..." : "Salvar ficha"}
+      {pending ? "Salvando..." : "Salvar coleta"}
     </button>
   );
 }
 
-function CampoInput({
-  campo,
-  valor,
-}: {
-  campo: Campo;
-  valor: unknown;
-}) {
+function CampoInput({ campo, valor }: { campo: Campo; valor: unknown }) {
   const req = campo.obrigatorio;
 
   switch (campo.tipo) {
@@ -44,6 +38,7 @@ function CampoInput({
           id={campo.id}
           name={campo.id}
           type="number"
+          step="any"
           className="input"
           placeholder={campo.placeholder}
           defaultValue={valor as number | undefined}
@@ -166,43 +161,59 @@ function CampoInput({
   }
 }
 
-export function FichaForm({
-  etapaSlug,
-  ficha,
+export function InstrumentoForm({
+  instrumento,
   valoresIniciais,
+  coletaId,
 }: {
-  etapaSlug: string;
-  ficha: Ficha;
+  instrumento: Instrumento;
   valoresIniciais: Record<string, unknown>;
+  coletaId?: string;
 }) {
-  const [state, formAction] = useFormState(salvarFicha, initial);
+  const [state, formAction] = useFormState(salvarColeta, initial);
+
+  // Agrupa os campos por seção, preservando a ordem de aparição.
+  const secoes: { nome: string; campos: Campo[] }[] = [];
+  for (const campo of instrumento.campos) {
+    const nome = campo.secao ?? "";
+    let grupo = secoes.find((s) => s.nome === nome);
+    if (!grupo) {
+      grupo = { nome, campos: [] };
+      secoes.push(grupo);
+    }
+    grupo.campos.push(campo);
+  }
 
   return (
-    <form action={formAction} className="card space-y-6">
-      <input type="hidden" name="__etapa" value={etapaSlug} />
-      <input type="hidden" name="__ficha" value={ficha.slug} />
+    <form action={formAction} className="space-y-6">
+      <input type="hidden" name="__instrumento" value={instrumento.slug} />
+      {coletaId && <input type="hidden" name="__id" value={coletaId} />}
 
-      {ficha.campos.map((campo) => (
-        <div key={campo.id}>
-          <label htmlFor={campo.id} className="label">
-            {campo.rotulo}
-            {campo.obrigatorio && <span className="text-red-500"> *</span>}
-          </label>
-          <CampoInput campo={campo} valor={valoresIniciais[campo.id]} />
-          {campo.ajuda && (
-            <p className="mt-1 text-xs text-gray-500">{campo.ajuda}</p>
+      {secoes.map((secao) => (
+        <fieldset key={secao.nome || "principal"} className="card space-y-5">
+          {secao.nome && (
+            <legend className="text-sm font-semibold uppercase tracking-wide text-brand-600">
+              {secao.nome}
+            </legend>
           )}
-        </div>
+          {secao.campos.map((campo) => (
+            <div key={campo.id}>
+              <label htmlFor={campo.id} className="label">
+                {campo.rotulo}
+                {campo.obrigatorio && <span className="text-red-500"> *</span>}
+              </label>
+              <CampoInput campo={campo} valor={valoresIniciais[campo.id]} />
+              {campo.ajuda && (
+                <p className="mt-1 text-xs text-gray-500">{campo.ajuda}</p>
+              )}
+            </div>
+          ))}
+        </fieldset>
       ))}
 
       {state.error && (
         <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
           {state.error}
-        </p>
-      )}
-      {state.ok && (
-        <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">
-          Ficha salva com sucesso.
         </p>
       )}
 

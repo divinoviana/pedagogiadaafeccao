@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Pedagogia da Afeição",
+  title: "Pedagogia da Afecção",
   description:
-    "Plataforma para preenchimento de fichas e demonstração científica da tese Pedagogia da Afeição.",
+    "Plataforma para preenchimento dos instrumentos e demonstração científica da tese Pedagogia da Afecção.",
 };
 
 export default function RootLayout({
